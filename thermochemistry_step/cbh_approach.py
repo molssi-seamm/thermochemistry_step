@@ -4276,17 +4276,33 @@ class CBHApproach:
             from seamm_thermochemistry.fragment_store import check_structure
         except ImportError:  # pragma: no cover - an older seamm-thermochemistry
             check_structure = None
+        notes = []
         if check_structure is not None and configuration.n_atoms > 1:
             try:
-                problem = check_structure(
+                args = (
                     configuration.atoms.symbols,
                     configuration.atoms.get_coordinates(fractionals=False),
                     can,
                     cbh_charge(can),
                     cbh_multiplicity(can),
                 )
+                try:
+                    problem = check_structure(*args, notes=notes)
+                except TypeError:  # an older seamm-thermochemistry, without notes
+                    problem = check_structure(*args)
             except Exception as e:  # the check must not fail a good species
                 logger.warning(f"Could not check the structure of {can}: {e}")
+        # What could not be checked (e.g. the multiplicity of a hypervalent
+        # species whose SMILES RDKit's valence rules refuse) is said, not failed
+        for note in notes:
+            printer.important(
+                __(
+                    f"    Note on the structure of {can}: {note}.",
+                    indent=4 * " ",
+                    wrap=True,
+                    dedent=False,
+                )
+            )
         name = configuration.system.name if configuration.system else ""
         target = not str(name).startswith("CBH:")
         if problem:

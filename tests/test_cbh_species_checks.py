@@ -144,3 +144,59 @@ def test_unconverged_species_are_flagged_and_not_stored(
             r[0] for r in store._connect().execute("SELECT species FROM fragment")
         }
     assert "CF" not in species and {"C", "CC", "CCF"} <= species
+
+
+@pytest.fixture()
+def hypervalent():
+    """Configurations of BrF3 (T-shaped) and BrF5 (square pyramid, or with two
+    basal fluorines almost on top of each other)."""
+    from molsystem import SystemDB
+
+    db = SystemDB(filename="file:hypervalent?mode=memory&cache=shared")
+    shapes = {
+        "BrF3": [
+            ("Br", 0.0, 0.0, 0.0),
+            ("F", 1.81, 0.0, 0.0),
+            ("F", -1.81, 0.0, 0.0),
+            ("F", 0.0, 1.72, 0.0),
+        ],
+        "BrF5": [
+            ("Br", 0.0, 0.0, 0.0),
+            ("F", 0.0, 0.0, 1.69),
+            ("F", 1.77, 0.0, -0.15),
+            ("F", -1.77, 0.0, -0.15),
+            ("F", 0.0, 1.77, -0.15),
+            ("F", 0.0, -1.77, -0.15),
+        ],
+    }
+
+    def make(name, shape, collapsed=False):
+        atoms = list(shapes[shape])
+        if collapsed:
+            atoms[3] = ("F", 1.60, 0.30, -0.15)
+        system = db.create_system(name=name)
+        configuration = system.create_configuration()
+        configuration.atoms.append(
+            symbol=[a[0] for a in atoms],
+            x=[a[1] for a in atoms],
+            y=[a[2] for a in atoms],
+            z=[a[3] for a in atoms],
+        )
+        return configuration
+
+    yield make
+    db.close()
+
+
+def test_a_hypervalent_target_is_checked_not_failed(node, hypervalent, capsys):
+    """RDKit's valence rules refuse FBr(F)F and FBr(F)(F)(F)F; the structure is
+    checked as written, with a note, not failed (halogen H4, ChemAI 6103)."""
+    for can, shape in (("FBr(F)F", "BrF3"), ("FBr(F)(F)(F)F", "BrF5")):
+        result = {"E": 1.0}
+        node._check_species(can, hypervalent(shape, shape), result)
+        assert "broken" not in result
+    # ligands on top of each other are still caught
+    with pytest.raises(RuntimeError, match="changed while it was optimized"):
+        node._check_species(
+            "FBr(F)(F)(F)F", hypervalent("BrF5 collapsed", "BrF5", True), {"E": 1.0}
+        )

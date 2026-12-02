@@ -1,6 +1,15 @@
 =======
 History
 =======
+2026.12.2 -- Bugfix: hypervalent targets no longer fail the structure check
+    * A target whose SMILES RDKit's valence rules refuse (BrF3, BrF5, ClF3, ClF5, IF7,
+      ...) failed after it was computed, with "The structure of FBr(F)F changed while
+      it was optimized (the species FBr(F)F is not a SMILES RDKit can read)". With
+      seamm-thermochemistry 2026.12.2 such a species is checked as written (atoms,
+      connections, charge, contacts), and what could not be checked (its
+      multiplicity) is printed as a note. A structure that really changed still fails.
+    * Needs seamm-thermochemistry 2026.12.2.
+
 2026.11.26.1 -- The Hessians are kept, and can be checked
     * Every species' Hessian is written to hessians/<SMILES>.hessian.npz in the step's
       directory (the harmonic thermochemistry of one structure:
