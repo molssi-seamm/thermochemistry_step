@@ -5,9 +5,12 @@ History
     * A target whose SMILES RDKit's valence rules refuse (BrF3, BrF5, ClF3, ClF5, IF7,
       ...) failed after it was computed, with "The structure of FBr(F)F changed while
       it was optimized (the species FBr(F)F is not a SMILES RDKit can read)". With
-      seamm-thermochemistry 2026.12.2 such a species is checked as written (atoms,
-      connections, charge, contacts), and what could not be checked (its
-      multiplicity) is printed as a note. A structure that really changed still fails.
+      seamm-thermochemistry 2026.12.2 such a species is checked with RDKit's valence
+      rules relaxed (atoms, connections, charge, contacts; its multiplicity by its
+      electrons), and a note says so. A structure that really changed still fails.
+    * Hypervalent species are not written back to the fragment store for now.
+    * A hypervalent radical gets the right multiplicity: ClF2 (F[Cl]F) is a doublet,
+      not a singlet (seamm-thermochemistry 2026.12.2).
     * Needs seamm-thermochemistry 2026.12.2.
 
 2026.11.26.1 -- The Hessians are kept, and can be checked

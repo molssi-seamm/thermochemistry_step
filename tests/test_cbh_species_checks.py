@@ -195,6 +195,8 @@ def test_a_hypervalent_target_is_checked_not_failed(node, hypervalent, capsys):
         result = {"E": 1.0}
         node._check_species(can, hypervalent(shape, shape), result)
         assert "broken" not in result
+        assert "relaxed" in result["hypervalent"]
+        assert node._storable(can, result) is False  # not stored, for now
     # ligands on top of each other are still caught
     with pytest.raises(RuntimeError, match="changed while it was optimized"):
         node._check_species(

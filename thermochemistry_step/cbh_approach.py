@@ -4206,13 +4206,15 @@ class CBHApproach:
     @staticmethod
     def _storable(can, result):
         """Whether a computed species may go into the fragment store: not one
-        whose optimization did not converge, nor one whose structure changed."""
+        whose optimization did not converge, nor one whose structure changed,
+        nor (for now) a hypervalent one."""
         if not isinstance(result, dict):
             return True
         if (
             result.get("converged") is False
             or result.get("broken")
             or result.get("hessian refused")
+            or result.get("hypervalent")
         ):
             why = (
                 "its Hessian is broken"
@@ -4220,7 +4222,11 @@ class CBHApproach:
                 else (
                     "its optimization did not converge"
                     if result.get("converged") is False
-                    else "its structure changed"
+                    else (
+                        "its structure changed"
+                        if result.get("broken")
+                        else "hypervalent species are not stored for now"
+                    )
                 )
             )
             printer.important(
@@ -4292,8 +4298,11 @@ class CBHApproach:
                     problem = check_structure(*args)
             except Exception as e:  # the check must not fail a good species
                 logger.warning(f"Could not check the structure of {can}: {e}")
-        # What could not be checked (e.g. the multiplicity of a hypervalent
-        # species whose SMILES RDKit's valence rules refuse) is said, not failed
+        # A hypervalent species (its SMILES needs RDKit's valence rules relaxed)
+        # is said, not failed, and kept out of the fragment store for now
+        # (science, 2026-12-02)
+        if notes:
+            result["hypervalent"] = notes[0]
         for note in notes:
             printer.important(
                 __(
