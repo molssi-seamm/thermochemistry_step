@@ -19,6 +19,7 @@ from tests.test_cbh_energy_level import (  # noqa: E402,F401
     LOW,
     OFFSET,
     _computed,
+    _convergence_record,
     split,
 )
 
@@ -156,6 +157,8 @@ def test_a_stored_target_is_reused(split, tmp_path, monkeypatch):  # noqa: F811
     data = split.run_cbh(P)
     assert "CCF" not in split._computed
     assert data["DfH 298K"] == pytest.approx(-244.947 - 2.0, abs=1e-6)
+    # Its geometry is the store's, not optimized here: the record says so
+    assert _convergence_record(split, "CBH:CCF") == "from the fragment store"
     # The same result as computing it
     P["reuse stored target"] = "never"
     split._computed.clear()
