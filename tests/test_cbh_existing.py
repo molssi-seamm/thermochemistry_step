@@ -119,7 +119,7 @@ def test_radical_smiles_guard(radical_node, monkeypatch):
     molsystem before 2026.10.28 gave for a radical, [CH2-]CC) must stop the
     step rather than build the reactions of the anion."""
     monkeypatch.setattr(radical_node._test_target, "to_smiles", lambda **k: "[CH2-]CC")
-    with pytest.raises(RuntimeError, match=r"implies charge -1 and 0 unpaired"):
+    with pytest.raises(RuntimeError, match=r"implies charge -1 and 26 electrons"):
         radical_node.run_cbh(_parameters(radical_node))
 
 
