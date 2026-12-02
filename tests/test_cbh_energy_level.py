@@ -304,3 +304,38 @@ def test_which_preset_the_geometry_level_is(node):
     assert node._geometry_level_preset() == "quick"
     node.model = "ORCA:DFT@B3LYP/def2-TZVP"
     assert node._geometry_level_preset() is None
+
+
+def test_a_structure_as_given_chosen_as_the_lowest_is_said(split, monkeypatch):
+    """When the store's lowest conformer is another job's structure as given, the
+    step says so in its output (Paul 2026-12-02)."""
+    from thermochemistry_step import cbh_approach
+
+    said = []
+    monkeypatch.setattr(cbh_approach.printer, "important", lambda t: said.append(t))
+    row = {
+        "species": "CF",
+        "conformer": "as given: 7/Fluoromethane",
+        "E": -100.0,
+        "ZPE": 10.0,
+        "H": -85.0,
+        "T": 298.15,
+        "note": "CF: the lowest conformer is the structure 'as given: 7/...'",
+    }
+
+    class Store:
+        notes = []
+
+        def geometries(self, *args, **kwargs):
+            return [row]
+
+        @staticmethod
+        def lowest(rows):
+            return rows[0]
+
+    monkeypatch.setattr(
+        split, "_geometry_level_fingerprints", lambda can: (["fp"], ["ffp"])
+    )
+    monkeypatch.setattr(split, "_store_source", lambda store, g: "store")
+    result, g, source = split._geometry_from_store(Store(), "CF")
+    assert g is row and any("as given: 7/" in str(t) for t in said)

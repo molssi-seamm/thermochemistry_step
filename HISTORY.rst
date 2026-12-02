@@ -8,6 +8,8 @@ History
       ChemAI job 6119). Such a species, and a target reused from the store, now records
       "from the fragment store": where its geometry came from, never "yes". The harvest
       refuses only a record that says the optimization did not converge.
+    * When the store's lowest conformer of a fragment is another job's structure "as
+      given" (seamm-thermochemistry 2026.12.4), the output says so.
 
 2026.12.2 -- Bugfix: hypervalent targets no longer fail the structure check
     * A target whose SMILES RDKit's valence rules refuse (BrF3, BrF5, ClF3, ClF5, IF7,

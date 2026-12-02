@@ -2425,6 +2425,14 @@ class CBHApproach:
         # The lowest conformer of both layers, a tie going to the local one
         lowest = getattr(store, "lowest", None)
         g = lowest(rows) if lowest else min(rows, key=lambda r: r["E"] + r["ZPE"])
+        if g is None:
+            return None
+        if g.get("note"):
+            # A structure from another job, as given, is lower than the default
+            # one: said, so that a value never changes silently
+            printer.important(
+                __(f"\nFragment store: {g['note']}", indent=4 * " ", wrap=True)
+            )
         result = {"E": g["E"], "ZPE": g["ZPE"], "H0": g["E"] + g["ZPE"], "H298": g["H"]}
         if not hasattr(self, "_store_layer"):
             self._store_layer = {}
