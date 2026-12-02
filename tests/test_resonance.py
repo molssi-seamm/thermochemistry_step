@@ -141,7 +141,7 @@ def test_parity_and_charge_still_checked():
     from thermochemistry_step.cbh_approach import CBHApproach
 
     # A doublet cannot be a singlet: the electron count disagrees
-    with pytest.raises(RuntimeError, match="implies charge 0 and 1 unpaired"):
+    with pytest.raises(RuntimeError, match="implies charge 0 and 9 electrons"):
         CBHApproach._target_smiles(_Configuration("[CH3]"), 0, 1)
     # A radical rendered as an anion
     with pytest.raises(RuntimeError, match="implies charge -1"):

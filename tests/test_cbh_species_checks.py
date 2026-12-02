@@ -202,3 +202,68 @@ def test_a_hypervalent_target_is_checked_not_failed(node, hypervalent, capsys):
         node._check_species(
             "FBr(F)(F)(F)F", hypervalent("BrF5 collapsed", "BrF5", True), {"E": 1.0}
         )
+
+
+class _Rendered:
+    """A configuration whose structure renders as a given SMILES."""
+
+    def __init__(self, smiles):
+        self.smiles = smiles
+
+    def to_smiles(self, **kwargs):
+        return self.smiles
+
+
+@pytest.mark.parametrize(
+    "smiles, charge",
+    [
+        ("FClF", 0),  # ClF2, forms the post-ORCA structure may take
+        ("F[Cl]F", 0),
+        ("O=Cl=O", 0),  # ClO2
+        ("[O][Cl+][O-]", 0),
+        ("O=Cl(=O)=O", 0),  # ClO3
+        ("[O][Cl+2]([O-])[O-]", 0),
+        ("[F-].O=Cl=O", -1),  # FClO2-
+    ],
+)
+def test_target_smiles_of_hypervalent_radicals(smiles, charge):
+    """The parity of the unpaired electrons is that of the electrons, not of
+    RDKit's radicals (none on a hypervalent centre): these doublets pass, and as
+    singlets they fail (halogen H4, 2026-12-02)."""
+    from thermochemistry_step.cbh_approach import CBHApproach
+
+    assert CBHApproach._target_smiles(_Rendered(smiles), charge, 2) == smiles
+    with pytest.raises(RuntimeError, match="electrons"):
+        CBHApproach._target_smiles(_Rendered(smiles), charge, 1)
+
+
+def test_target_smiles_still_refuses_a_radical_rendered_as_an_anion():
+    from thermochemistry_step.cbh_approach import CBHApproach
+
+    with pytest.raises(RuntimeError, match="charge -1"):
+        CBHApproach._target_smiles(_Rendered("[CH2-]C"), 0, 2)
+
+
+def test_the_guard_uses_the_computed_multiplicity(node, hypervalent):
+    """The guard checks the multiplicity the species was computed at, and notes
+    where the SMILES route's ground state differs (the record's wins)."""
+    from molsystem import SystemDB
+
+    db = SystemDB(filename="file:carbyne?mode=memory&cache=shared")
+    configuration = db.create_system(name="CF").create_configuration()
+    configuration.atoms.append(
+        symbol=["C", "F"], x=[0.0, 1.27], y=[0.0, 0.0], z=[0.0, 0.0]
+    )
+    configuration.charge = 0
+    configuration.spin_multiplicity = 2
+    result = {"E": 1.0}
+    node._check_species("[C]F", configuration, result)  # a doublet: fine, no note
+    assert "broken" not in result and "hypervalent" not in result
+    configuration.spin_multiplicity = 4
+    result = {"E": 1.0}
+    node._check_species("[C]F", configuration, result)  # computed as a quartet
+    assert "broken" not in result and "hypervalent" not in result
+    configuration.spin_multiplicity = 1  # the wrong parity fails
+    with pytest.raises(RuntimeError, match="multiplicity 1"):
+        node._check_species("[C]F", configuration, {"E": 1.0})
+    db.close()

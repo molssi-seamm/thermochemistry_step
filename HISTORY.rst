@@ -9,6 +9,13 @@ History
       rules relaxed (atoms, connections, charge, contacts; its multiplicity by its
       electrons), and a note says so. A structure that really changed still fails.
     * Hypervalent species are not written back to the fragment store for now.
+    * The fragment store is written, and a stored target looked up, under the
+      multiplicity the species was computed at (the configuration's), not the one its
+      SMILES implies; the structure check also uses it, and notes where the SMILES
+      route's ground state differs.
+    * The target's SMILES is checked against the multiplicity by the parity of its
+      electrons, not RDKit's radicals, so a hypervalent radical rendered without a
+      radical dot (FClF, O=Cl=O) is accepted as the doublet it is.
     * A hypervalent radical gets the right multiplicity: ClF2 (F[Cl]F) is a doublet,
       not a singlet (seamm-thermochemistry 2026.12.2).
     * Needs seamm-thermochemistry 2026.12.2.

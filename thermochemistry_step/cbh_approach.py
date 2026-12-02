@@ -1954,7 +1954,11 @@ class CBHApproach:
                         configuration,
                         can,
                         charge=cbh_charge(can),
-                        multiplicity=cbh_multiplicity(can),
+                        # the multiplicity it was computed at (a target's is its
+                        # record's; a fragment's is cbh_multiplicity's)
+                        multiplicity=(
+                            configuration.spin_multiplicity or cbh_multiplicity(can)
+                        ),
                         job=job,
                         energy="total energy#Thermochemistry#*",
                         zpe="ZPE#Thermochemistry#*",
@@ -2311,7 +2315,10 @@ class CBHApproach:
             rows = store.geometries(
                 target,
                 charge=cbh_charge(target),
-                multiplicity=cbh_multiplicity(target),
+                multiplicity=(
+                    getattr(configuration, "spin_multiplicity", None)
+                    or cbh_multiplicity(target)
+                ),
                 frequency_fingerprint=frequency_fingerprints,
                 model_chemistry=self.model,
             )
@@ -2763,13 +2770,16 @@ class CBHApproach:
 
         smiles = configuration.to_smiles(canonical=True, isomeric=True)
         _, q, radicals, _ = cbh._composition(smiles)
+        electrons = cbh.electron_count(smiles)
         unpaired = multiplicity - 1
-        # Fewer unpaired electrons than the SMILES shows is allowed: the structure's
-        # multiplicity wins (SiCl2 and BH are singlets, written as diradicals)
-        if q != charge or (unpaired - radicals) % 2 != 0:
+        # Only the parity of the unpaired electrons is fixed, and it is that of
+        # the electrons: the structure's multiplicity wins otherwise (SiCl2 and BH
+        # are singlets, written as diradicals). RDKit's radicals are not used, as
+        # it perceives none on a hypervalent centre (FClF, O=Cl=O are doublets)
+        if q != charge or (unpaired - electrons) % 2 != 0:
             raise RuntimeError(
                 f"The SMILES of the structure, {smiles}, implies charge {q} and "
-                f"{radicals} unpaired electron(s), but the configuration has charge "
+                f"{electrons} electrons, but the configuration has charge "
                 f"{charge} and spin multiplicity {multiplicity}. Check the charge "
                 "and multiplicity of the system. (A radical centre rendered as an "
                 "anion, e.g. [CH2-]C for the ethyl radical, is a known limitation "
@@ -4282,15 +4292,25 @@ class CBHApproach:
             from seamm_thermochemistry.fragment_store import check_structure
         except ImportError:  # pragma: no cover - an older seamm-thermochemistry
             check_structure = None
-        notes = []
+        notes = []  # from the structure check: a hypervalent species
+        remarks = []  # others, e.g. a multiplicity other than the SMILES route's
         if check_structure is not None and configuration.n_atoms > 1:
             try:
+                # The multiplicity it was computed at; the SMILES route's ground
+                # state, where it differs, is noted (the record's wins)
+                ground = cbh_multiplicity(can)
+                multiplicity = configuration.spin_multiplicity or ground
+                if multiplicity != ground:
+                    remarks.append(
+                        f"it was computed with multiplicity {multiplicity}; its "
+                        f"SMILES gives a ground state of {ground}"
+                    )
                 args = (
                     configuration.atoms.symbols,
                     configuration.atoms.get_coordinates(fractionals=False),
                     can,
                     cbh_charge(can),
-                    cbh_multiplicity(can),
+                    multiplicity,
                 )
                 try:
                     problem = check_structure(*args, notes=notes)
@@ -4303,7 +4323,7 @@ class CBHApproach:
         # (science, 2026-12-02)
         if notes:
             result["hypervalent"] = notes[0]
-        for note in notes:
+        for note in notes + remarks:
             printer.important(
                 __(
                     f"    Note on the structure of {can}: {note}.",

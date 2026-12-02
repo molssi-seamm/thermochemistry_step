@@ -108,3 +108,23 @@ def test_the_default_is_to_add():
     p = ThermochemistryParameters.parameters["fragment store"]
     assert p["default"] == "use and add what is computed"
     assert p["enumeration"] == ("use and add what is computed", "use only", "ignore")
+
+
+def test_write_back_is_keyed_by_the_computed_multiplicity(adding, monkeypatch):
+    """Each species is written under the multiplicity it was computed at (its
+    configuration's), not the SMILES route's (halogen H4, 2026-12-02: a doublet
+    ClF2 was keyed as a singlet)."""
+    import seamm_thermochemistry
+
+    real = seamm_thermochemistry.harvest_configuration
+    seen = []
+
+    def recording(store, configuration, can, **kwargs):
+        seen.append((can, configuration.spin_multiplicity, kwargs["multiplicity"]))
+        return real(store, configuration, can, **kwargs)
+
+    monkeypatch.setattr(seamm_thermochemistry, "harvest_configuration", recording)
+    FakeEvaluator.calls = []
+    adding.run_cbh(dict(adding._P))
+    assert seen
+    assert all(computed == keyed for _, computed, keyed in seen)
