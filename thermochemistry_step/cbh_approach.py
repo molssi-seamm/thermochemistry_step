@@ -56,6 +56,12 @@ printer = printing.getPrinter("Thermochemistry")
 
 T_REF = 298.15
 
+#: The convergence record of a species whose geometry was taken from the
+#: fragment store, not optimized in this job: where it came from, never "yes"
+#: (Paul 2026-12-02). The harvest refuses only a record saying it did not
+#: converge, so the new levels computed on it can be stored.
+TAKEN_FROM_STORE = "from the fragment store"
+
 #: Imaginary modes up to this (cm^-1) are numerical noise, as in the fragment store
 IMAGINARY_TOLERANCE = 20.0
 
@@ -2365,6 +2371,7 @@ class CBHApproach:
         configuration.atoms.set_coordinates(
             np.asarray(row["coordinates"], dtype=float), fractionals=False
         )
+        self._put_convergence_record(configuration, TAKEN_FROM_STORE)
         if not hasattr(self, "_store_layer"):
             self._store_layer = {}
         self._store_layer[target] = row.get("layer", "local")
@@ -2442,6 +2449,10 @@ class CBHApproach:
         )
         configuration.charge = cbh_charge(can)
         configuration.spin_multiplicity = cbh_multiplicity(can)
+        # Not optimized here: say where it came from, so that the new levels
+        # computed on it can be harvested (the harvest refuses a species with no
+        # record of its optimization)
+        self._put_convergence_record(configuration, TAKEN_FROM_STORE)
         return configuration
 
     def _energy_level_energies(
@@ -2926,6 +2937,15 @@ class CBHApproach:
             value = "not optimized"
         else:
             value = "unknown"
+        self._put_convergence_record(configuration, value)
+
+    def _put_convergence_record(self, configuration, value):
+        """Put the species' ``optimization converged#Thermochemistry#<model>``
+        record: "yes", "no", "not optimized", "unknown", or for a geometry taken
+        rather than computed where it came from (``TAKEN_FROM_STORE``), never
+        "yes". Never fails."""
+        if not self.model:
+            return
         name = f"optimization converged#Thermochemistry#{self.model}"
         try:
             properties = configuration.properties

@@ -149,6 +149,46 @@ def test_stored_geometry_and_energy_are_reused(split, tmp_path):
     """A fragment whose geometry (at the geometry level) and energy (at the
     energy level, same settings fingerprint) are in the store is neither
     computed nor sent to the Evaluator."""
+    path = _store_cf(tmp_path)
+    P = _computed(split, **{"fragment store": "use if available"})
+    P["fragment store file"] = str(path)
+    data = split.run_cbh(P)
+    assert data["DfH 298K"] == pytest.approx(-244.947 - 2.0, abs=1e-6)
+    assert "CF" not in split._computed
+    assert all("CBH:CF" not in call for call in FakeEvaluator.calls)
+    assert FakeEvaluator.calls[0] == ["CBH:CCF"]
+
+
+def _convergence_record(node, system_name):
+    """The Thermochemistry step's convergence record on a system, or None."""
+    system_db = node.get_variable("_system_db")
+    (system,) = [s for s in system_db.get_systems() if s.name == system_name]
+    values = system.configuration.properties.get(
+        pattern="optimization converged#Thermochemistry#*", match="glob"
+    )
+    values = [v.get("value") if isinstance(v, dict) else v for v in values.values()]
+    return values[0] if values else None
+
+
+def test_a_geometry_from_the_store_records_where_it_came_from(split, tmp_path):
+    """Defect 2 (2026-12-02): a fragment whose geometry is taken from the store
+    is not optimized here, so its record says where it came from -- never "yes"
+    -- and the new level computed on it can be harvested."""
+    from thermochemistry_step.cbh_approach import TAKEN_FROM_STORE
+
+    path = _store_cf(tmp_path)
+    P = _computed(split, **{"fragment store": "use if available"})
+    P["fragment store file"] = str(path)
+    split.run_cbh(P)
+    assert TAKEN_FROM_STORE == "from the fragment store"
+    assert _convergence_record(split, "CBH:CF") == TAKEN_FROM_STORE
+    # The computed species keep their own record
+    assert _convergence_record(split, "CBH:C") != TAKEN_FROM_STORE
+
+
+def _store_cf(tmp_path):
+    """A store with CF's geometry at the geometry level and its energy at the
+    energy level."""
     from seamm_thermochemistry import EnergyRecord, FragmentStore, GeometryRecord
 
     path = tmp_path / "fragments.db"
@@ -175,13 +215,7 @@ def test_stored_geometry_and_energy_are_reused(split, tmp_path):
                 g["geometry_hash"], ENERGIES["CF"], energy_fingerprint="fp:high"
             )
         )
-    P = _computed(split, **{"fragment store": "use if available"})
-    P["fragment store file"] = str(path)
-    data = split.run_cbh(P)
-    assert data["DfH 298K"] == pytest.approx(-244.947 - 2.0, abs=1e-6)
-    assert "CF" not in split._computed
-    assert all("CBH:CF" not in call for call in FakeEvaluator.calls)
-    assert FakeEvaluator.calls[0] == ["CBH:CCF"]
+    return path
 
 
 def test_species_only(split, monkeypatch):

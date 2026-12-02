@@ -1,6 +1,14 @@
 =======
 History
 =======
+2026.12.4 -- Bugfix: a geometry taken from the fragment store says where it came from
+    * A CBH fragment whose geometry and frequencies were taken from the fragment store,
+      with only a separate energy level computed here, had no record of whether its
+      optimization converged, so the harvest refused the new energies (27 fragments of
+      ChemAI job 6119). Such a species, and a target reused from the store, now records
+      "from the fragment store": where its geometry came from, never "yes". The harvest
+      refuses only a record that says the optimization did not converge.
+
 2026.12.2 -- Bugfix: hypervalent targets no longer fail the structure check
     * A target whose SMILES RDKit's valence rules refuse (BrF3, BrF5, ClF3, ClF5, IF7,
       ...) failed after it was computed, with "The structure of FBr(F)F changed while
