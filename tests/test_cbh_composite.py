@@ -18,6 +18,7 @@ from composite_step import recipes as R  # noqa: E402
 
 from tests.conftest import ENERGIES  # noqa: E402
 from tests.test_cbh_energy_level import (  # noqa: E402,F401
+    _with_saddles,
     LOW,
     OFFSET,
     _computed,
@@ -148,6 +149,17 @@ def test_composite_energy_level(composite):
     assert not cf.properties.exists(
         "settings fingerprint#Thermochemistry#SEAMM:CMP@toy"
     )
+
+
+def test_saddle_flags_survive_a_composite_level(composite, monkeypatch):
+    """thermo 2026-12-03: the composite route's combined result keeps the
+    geometry level's saddle flags too."""
+    _with_saddles(composite, monkeypatch)
+    data = composite.run_cbh(_computed(composite))
+    assert data["CBH energy level"] == "SEAMM:CMP@toy"
+    assert data["CBH saddle-point species"] == "CC"
+    reoptimized = data["CBH saddle re-optimized species"].split(", ")
+    assert sorted(reoptimized) == ["CC", "CF"]
 
 
 def test_a_failed_component_names_itself(composite):
