@@ -1,6 +1,18 @@
 =======
 History
 =======
+2026.12.5 -- Bugfix: a stored energy alone is used only on its own level's geometry
+    * Without thermal corrections (e.g. MOPAC, the energy is the enthalpy), a species'
+      energy from the fragment store could be a single point at this level on another
+      level's geometry. It is now used only when the store places it on a geometry of
+      this level -- optimized at this level, or the geometry of this level's
+      frequencies -- and otherwise the species is computed. Records with thermal data,
+      which harmonic corrections need, were and are at their own level, so harmonic
+      runs are unchanged. Needs seamm-thermochemistry 2026.12.5 (the geometry level
+      in the fragment store).
+    * A value from a fragment-store row flagged by hand (e.g. "unverified source: ...")
+      is used, labelled "flagged" in its source, with the flag printed.
+
 2026.12.4.1 -- Bugfix: saddle-point flags kept when the energies are at another level
     * With an energy level other than the geometry level (or a composite recipe), the
       combined result of each species dropped the geometry level's "saddle" and "saddle

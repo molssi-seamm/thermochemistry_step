@@ -74,7 +74,9 @@ def test_harvested_and_found_again(node, methane, monkeypatch, tmp_path):
     from seamm_thermochemistry import FragmentStore, harvest_configuration
     from seamm_thermochemistry.fragment_store import new_counts
 
-    P, _ = _species_mc(node, methane, monkeypatch)
+    P, result = _species_mc(node, methane, monkeypatch)
+    # as _compute_species does after it: the optimization converged at this level
+    node._record_convergence(P, methane, dict(result, converged=True))
     counts = new_counts()
     with FragmentStore(tmp_path / "f.db", create=True) as store:
         harvest_configuration(
@@ -102,6 +104,41 @@ def test_harvested_and_found_again(node, methane, monkeypatch, tmp_path):
         # A harmonic run of the same level does not take it: no H
         harmonic = dict(P, **{"thermal corrections": "harmonic"})
         assert node._energies_from_store(harmonic, store, "C") is None
+
+
+def test_an_energy_on_another_geometry_is_not_taken(node, monkeypatch, tmp_path):
+    """Without thermal corrections, an energy alone at this level is taken only
+    on a geometry optimized at this level: never a single point on another
+    level's geometry, nor one whose geometry is not known."""
+    from seamm_thermochemistry import FragmentRecord, FragmentStore
+
+    node.model = MODEL
+    P = {"thermal corrections": NONE}
+    monkeypatch.setattr(
+        node, "_geometry_level_fingerprints", lambda can: (["mopac:pm7"], ["pm7f"])
+    )
+    with FragmentStore(tmp_path / "f.db", create=True) as store:
+        # single points at PM7 on another level's geometry, and on an unknown one
+        store.put(
+            FragmentRecord.make(
+                "C", E=-50.0, energy_fingerprint="mopac:pm7", geometry_level="r2scan"
+            )
+        )
+        store.put(FragmentRecord.make("C", E=-51.0, energy_fingerprint="mopac:pm7"))
+        assert node._energies_from_store(P, store, "C") is None
+        # optimized at PM7: taken
+        store.put(
+            FragmentRecord.make(
+                "C", E=-49.6, energy_fingerprint="mopac:pm7", geometry_level="mopac:pm7"
+            )
+        )
+        found, _ = node._energies_from_store(P, store, "C")
+        assert found["E"] == pytest.approx(-49.6)
+        # flagged rows are used, and said
+        row = store.get("C", energy_fingerprint="mopac:pm7", geometry_level="mopac:pm7")
+        store.flag("fragment", [row["id"]], "unverified source: test")
+        found, source = node._energies_from_store(P, store, "C")
+        assert found["E"] == pytest.approx(-49.6) and "flagged" in source
 
 
 def test_unfingerprinted_engines_are_stored_unverified(

@@ -2040,6 +2040,20 @@ class CBHApproach:
             details.append(store.layer_name(layer))
         if not row.get("verified", True):
             details.append("unverified")
+        if row.get("flags"):
+            # Flagged by hand in the store (e.g. "unverified source: ..."): used,
+            # and said
+            details.append("flagged")
+            what = row.get("species") or row.get("geometry_hash", "")[:15]
+            printer.important(
+                __(
+                    f"\nFragment store: the value for {what} is flagged: "
+                    + "; ".join(row["flags"]),
+                    indent=4 * " ",
+                    wrap=True,
+                    dedent=False,
+                )
+            )
         return text + (f" ({', '.join(details)})" if details else "")
 
     def _report_store_notes(self, store):
@@ -2063,14 +2077,37 @@ class CBHApproach:
 
         model = self.model or "unknown"
         # The fingerprints expected for this species, not the target's
-        energy_fingerprints, _ = self._geometry_level_fingerprints(can)
-        record = store.get(
-            can,
-            charge=cbh_charge(can),
-            multiplicity=cbh_multiplicity(can),
-            energy_fingerprint=energy_fingerprints,
-            model_chemistry=model,
+        energy_fingerprints, frequency_fingerprints = self._geometry_level_fingerprints(
+            can
         )
+        lookup = {
+            "charge": cbh_charge(can),
+            "multiplicity": cbh_multiplicity(can),
+            "energy_fingerprint": energy_fingerprints,
+            "model_chemistry": model,
+        }
+        record = store.get(can, **lookup)
+        if (
+            record is not None
+            and _P["thermal corrections"] != "harmonic"
+            and record.get("H") is None
+        ):
+            # An energy alone must be on a geometry of this level, as this run's
+            # would be: optimized here (its level is its own fingerprint) or the
+            # geometry of this level's frequencies -- never a single point on
+            # another level's geometry, nor one whose geometry is not known.
+            # (A record with thermal data is at its own level; harmonic
+            # corrections need one.)
+            levels = [
+                fp
+                for fp in (energy_fingerprints or []) + (frequency_fingerprints or [])
+                if fp
+            ]
+            level = record.get("geometry_level")
+            if not level or level not in levels + [record.get("energy_fingerprint")]:
+                record = (
+                    store.get(can, geometry_level=levels, **lookup) if levels else None
+                )
         if record is None or record.get("E") is None:
             return None
         result = {"E": record["E"]}

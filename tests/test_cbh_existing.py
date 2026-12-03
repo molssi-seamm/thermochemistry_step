@@ -154,6 +154,7 @@ def test_fragment_from_store(node, monkeypatch, tmp_path):
     from seamm_thermochemistry import FragmentRecord, FragmentStore
 
     path = tmp_path / "fragments.db"
+    # An energy alone whose geometry is not known is never taken
     with FragmentStore(path, create=True) as store:
         store.put(FragmentRecord.make("CF", E=-230.0, model_chemistry="Test:PM7"))
     find = node._find_fragment
@@ -165,6 +166,15 @@ def test_fragment_from_store(node, monkeypatch, tmp_path):
     node.model = "Test:PM7"
     P = _parameters(node, **{"fragment store": "use if available"})
     P["fragment store file"] = str(path)
+    with pytest.raises(RuntimeError, match="nothing in the fragment store"):
+        node.run_cbh(P)
+    # One on the geometry optimized at its own level (as the harvest places a
+    # run's without thermal corrections) is
+    path.unlink()
+    with FragmentStore(path, create=True) as store:
+        record = FragmentRecord.make("CF", E=-230.0, model_chemistry="Test:PM7")
+        record["geometry_level"] = record["energy_fingerprint"]
+        store.put(record)
     data = node.run_cbh(P)
     assert data["DfH 298K"] == pytest.approx(-244.947 - 2.0, abs=1e-6)
     # At another model chemistry the store has nothing
