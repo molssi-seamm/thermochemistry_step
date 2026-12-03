@@ -339,3 +339,62 @@ def test_a_structure_as_given_chosen_as_the_lowest_is_said(split, monkeypatch):
     monkeypatch.setattr(split, "_store_source", lambda store, g: "store")
     result, g, source = split._geometry_from_store(Store(), "CF")
     assert g is row and any("as given: 7/" in str(t) for t in said)
+
+
+def _with_saddles(node, monkeypatch):
+    """The stubbed species with CF re-optimized from a saddle point to a minimum
+    and CC still a saddle point, as _escape_saddle leaves them."""
+    compute = node._compute_species
+
+    def saddles(P, can, *args, **kwargs):
+        result = compute(P, can, *args, **kwargs)
+        if can == "CF":
+            result["imaginary"] = 0
+            result["saddle re-optimized"] = {"minimum reached": True}
+        elif can == "CC":
+            result["imaginary"] = 1
+            result["saddle"] = 48.1
+            result["saddle re-optimized"] = {"minimum reached": False}
+        return result
+
+    monkeypatch.setattr(node, "_compute_species", saddles)
+
+
+@pytest.mark.parametrize("two_levels", [True, False])
+def test_saddle_flags_survive_the_energy_level(split, monkeypatch, two_levels):
+    """thermo 2026-12-03: with an energy level the combined result had dropped
+    the geometry level's 'saddle' and 'saddle re-optimized', so both columns were
+    empty and a species kept at a saddle point went unflagged."""
+    _with_saddles(split, monkeypatch)
+    if not two_levels:
+        monkeypatch.setattr(split, "_energy_level", lambda P: None)
+    data = split.run_cbh(
+        _computed(
+            split,
+            **({} if two_levels else {"energy model chemistry": "the geometry level"}),
+        )
+    )
+    assert data["CBH energy level"] == ("High:F12" if two_levels else LOW)
+    assert data["CBH saddle-point species"] == "CC"
+    reoptimized = data["CBH saddle re-optimized species"].split(", ")
+    assert sorted(reoptimized) == ["CC", "CF"]
+
+
+def test_combine_levels_keeps_every_flag():
+    from thermochemistry_step.cbh_approach import (
+        GEOMETRY_LEVEL_FLAGS,
+        _combine_levels,
+    )
+
+    low = {"E": 10.0, "ZPE": 2.0, "H298": 14.0}
+    low.update({flag: f"value of {flag}" for flag in GEOMETRY_LEVEL_FLAGS})
+    combined = _combine_levels(100.0, low)
+    assert combined == {
+        "E": 100.0,
+        "E geometry level": 10.0,
+        "ZPE": 2.0,
+        "H0": 102.0,
+        "H298": 104.0,
+        **{flag: f"value of {flag}" for flag in GEOMETRY_LEVEL_FLAGS},
+    }
+    assert {"saddle", "saddle re-optimized"} <= set(GEOMETRY_LEVEL_FLAGS)

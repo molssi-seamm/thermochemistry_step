@@ -1,6 +1,14 @@
 =======
 History
 =======
+2026.12.4.1 -- Bugfix: saddle-point flags kept when the energies are at another level
+    * With an energy level other than the geometry level (or a composite recipe), the
+      combined result of each species dropped the geometry level's "saddle" and "saddle
+      re-optimized" flags, so the results' "CBH saddle-point species" and "CBH saddle
+      re-optimized species" were always empty, and a species left at a saddle point
+      went unflagged. Both are now kept, with the other flags, by one helper used on
+      both routes.
+
 2026.12.4 -- Bugfix: a geometry taken from the fragment store says where it came from
     * A CBH fragment whose geometry and frequencies were taken from the fragment store,
       with only a separate energy level computed here, had no record of whether its

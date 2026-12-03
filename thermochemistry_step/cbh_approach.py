@@ -2584,17 +2584,7 @@ class CBHApproach:
 
         for can in order:
             E, record, how = high[can]
-            low = energies[can]
-            combined = {"E": E, "E geometry level": low["E"]}
-            if "ZPE" in low:
-                combined["ZPE"] = low["ZPE"]
-                combined["H0"] = E + low["ZPE"]
-            if "H298" in low:
-                combined["H298"] = E + (low["H298"] - low["E"])
-            for flag in ("imaginary", "converged", "broken", "hessian refused"):
-                if flag in low:
-                    combined[flag] = low[flag]
-            energies[can] = combined
+            energies[can] = _combine_levels(E, energies[can])
             sources[can] = f"{sources.get(can, '')}; energy {how}".lstrip("; ")
             if how == "computed":
                 self._store_energy_level(
@@ -2698,17 +2688,7 @@ class CBHApproach:
             composite = result.data["composite"]
             record = result.data["calculation"]
             E = result.energy
-            low = energies[can]
-            combined = {"E": E, "E geometry level": low["E"]}
-            if "ZPE" in low:
-                combined["ZPE"] = low["ZPE"]
-                combined["H0"] = E + low["ZPE"]
-            if "H298" in low:
-                combined["H298"] = E + (low["H298"] - low["E"])
-            for flag in ("imaginary", "converged", "broken", "hessian refused"):
-                if flag in low:
-                    combined[flag] = low[flag]
-            energies[can] = combined
+            energies[can] = _combine_levels(E, energies[can])
             hows = ", ".join(
                 f"{source} {c['how']}" for source, c in composite["components"].items()
             )
@@ -4770,6 +4750,34 @@ def _stored_versions(store, species):
 
 def _major_minor(version):
     return ".".join(str(version or "").split(".")[:2])
+
+
+#: What a species' geometry-level result says about its structure, which its
+#: energy-level result keeps (the summary's columns read them from the combined
+#: result: thermo 2026-12-03, the saddle keys had been dropped).
+GEOMETRY_LEVEL_FLAGS = (
+    "imaginary",
+    "converged",
+    "broken",
+    "hessian refused",
+    "saddle",
+    "saddle re-optimized",
+)
+
+
+def _combine_levels(E, low):
+    """A species' result at the energy level: its energy E with the thermal part
+    [H - E] and the flags of its geometry-level result ``low``."""
+    combined = {"E": E, "E geometry level": low["E"]}
+    if "ZPE" in low:
+        combined["ZPE"] = low["ZPE"]
+        combined["H0"] = E + low["ZPE"]
+    if "H298" in low:
+        combined["H298"] = E + (low["H298"] - low["E"])
+    for flag in GEOMETRY_LEVEL_FLAGS:
+        if flag in low:
+            combined[flag] = low[flag]
+    return combined
 
 
 def _merge_counts(total, part):
