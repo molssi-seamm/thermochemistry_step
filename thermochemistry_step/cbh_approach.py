@@ -3013,11 +3013,10 @@ class CBHApproach:
             records = getattr(self, "_fingerprints", None) or {}
             analytic = how is not None and str(how).startswith("analytic")
             record = records.get("hessian" if analytic else "energy")
-            fingerprint = None
+            # A structure from a store or an earlier job may carry the property
             name = f"frequency fingerprint#Thermochemistry#{model}"
-            if properties.exists(name):
-                fingerprint = properties.get(name)["value"]
-            elif isinstance(record, dict):
+            fingerprint = CBHApproach._property(configuration, name)
+            if fingerprint is None and isinstance(record, dict):
                 fingerprint = record.get("fingerprint")
             info = {
                 "route": how,
@@ -3078,8 +3077,42 @@ class CBHApproach:
             properties.put(name, relative)
             return relative
         except Exception as e:  # keeping the Hessian must never fail the species
-            logger.warning(f"Could not keep the Hessian of {can}: {e}")
+            logger.warning(f"Could not keep the Hessian of {can}: {e!r}")
+            # ... but say so in job.out, and count it for the step's summary
+            try:
+                failed = getattr(self, "_hessians_not_kept", None)
+                if failed is None:
+                    failed = self._hessians_not_kept = []
+                failed.append((str(can), repr(e)))
+                printer.important(
+                    __(
+                        "Warning: the Hessian of {can} was NOT kept: {error}",
+                        can=can,
+                        error=repr(e),
+                        indent=4 * " ",
+                        wrap=True,
+                    )
+                )
+            except Exception:  # pragma: no cover
+                pass
             return None
+
+    def _report_hessians_not_kept(self):
+        """A summary in job.out of the Hessians that could not be kept."""
+        failed = getattr(self, "_hessians_not_kept", None) or []
+        if not failed:
+            return
+        species = ", ".join(can for can, _ in failed)
+        printer.important(
+            __(
+                "Warning: {n} Hessian(s) were NOT kept (no .hessian.npz): {species}",
+                n=len(failed),
+                species=species,
+                indent=4 * " ",
+                wrap=True,
+            )
+        )
+        printer.important("")
 
     def _species_directory(self):
         """The step's directory, or None when it has none (outside a flowchart)."""

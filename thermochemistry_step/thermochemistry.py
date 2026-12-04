@@ -911,7 +911,9 @@ class Thermochemistry(seamm.Node, ASE_mixin, ModelChemistryHessian, CBHApproach)
             else:
                 self.model = self._subflowchart_model()
             tic = time.perf_counter_ns()
+            self._hessians_not_kept = []
             data = self.run_cbh(_P)
+            self._report_hessians_not_kept()
             toc = time.perf_counter_ns()
             self._results["t_elapsed"] = round((toc - tic) * 1.0e-9, 3)
             self.store_results(
