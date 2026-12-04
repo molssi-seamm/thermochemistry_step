@@ -1,6 +1,17 @@
 =======
 History
 =======
+2026.12.5.1 -- Bugfix: species' Hessians are kept again
+    * Since 2026.11.26.1 no Hessian was kept (no hessians/<SMILES>.hessian.npz) for a
+      species computed through the Model Chemistry in the CBH approach, nor for a
+      structure that already carried the frequency fingerprint property (e.g. one
+      read from a store or an earlier job's records). Reading that property, which
+      the CBH approach stores just before keeping the Hessian, failed, and the
+      failure, caught so that it never fails the species, was only logged. The
+      property is now read correctly.
+    * A Hessian that cannot be kept is now reported in job.out, species by species,
+      and the step ends with a summary of the Hessians that were not kept.
+
 2026.12.5 -- Bugfix: a stored energy alone is used only on its own level's geometry
     * Without thermal corrections (e.g. MOPAC, the energy is the enthalpy), a species'
       energy from the fragment store could be a single point at this level on another
